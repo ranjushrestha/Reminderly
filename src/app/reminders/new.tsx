@@ -13,6 +13,9 @@ import {
   View,
 } from "react-native";
 
+import { scheduleReminderNotification } from "../../../utils/notification";
+import { Reminder } from "../../../utils/reminders";
+
 export const STORAGE_KEY = "@reminders";
 
 const NewReminder = () => {
@@ -30,32 +33,67 @@ const NewReminder = () => {
       return;
     }
 
-    // 1. Create the new reminder object with a unique ID
-    const newReminder = {
+    // Combine the selected date and time.
+    const scheduledDate = new Date(date);
+
+    scheduledDate.setHours(time.getHours(), time.getMinutes(), 0, 0);
+
+    // Do not allow reminders in the past.
+    if (scheduledDate.getTime() <= Date.now()) {
+      Alert.alert("Invalid time", "Please select a future date and time.");
+      return;
+    }
+
+    const newReminder: Reminder = {
       id: Date.now().toString(),
       title: title.trim(),
       description: description.trim(),
       date: date.toISOString(),
       time: time.toISOString(),
       completed: false,
+      notificationId: null,
     };
-    console.log(newReminder);
+
     try {
-      // 2. Fetch existing reminders from AsyncStorage
+      // 1. Read existing reminders.
       const existingData = await AsyncStorage.getItem(STORAGE_KEY);
-      const reminders = existingData ? JSON.parse(existingData) : [];
 
-      // 3. Add the new reminder to the existing list
-      const updatedReminders = [...reminders, newReminder];
-      console.log(updatedReminders);
+      const reminders: Reminder[] = existingData
+        ? JSON.parse(existingData)
+        : [];
 
-      // 4. Save the updated array back as a JSON string
-      await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updatedReminders));
+      // 2. Schedule the notification.
+      const notificationId = await scheduleReminderNotification(newReminder);
 
-      Alert.alert("Success", "Reminder saved!");
-      router.back();
+      // 3. Attach the notification ID to the reminder.
+      const reminderToSave: Reminder = {
+        ...newReminder,
+        notificationId,
+      };
+
+      // 4. Save the reminder with its notification ID.
+      await AsyncStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify([...reminders, reminderToSave]),
+      );
+
+      console.log("Notification ID:", notificationId);
+
+      // 5. Show the result.
+      if (notificationId) {
+        Alert.alert("Success", "Reminder saved and notification scheduled!", [
+          { text: "OK", onPress: () => router.back() },
+        ]);
+      } else {
+        Alert.alert(
+          "Reminder saved",
+          "Your reminder was saved, but its notification could not be scheduled. Check your notification permissions.",
+          [{ text: "OK", onPress: () => router.back() }],
+        );
+      }
     } catch (error) {
       console.error("Failed to save reminder:", error);
+
       Alert.alert("Error", "Could not save your reminder. Please try again.");
     }
   };
@@ -70,16 +108,20 @@ const NewReminder = () => {
         <Pressable onPress={() => router.back()}>
           <Ionicons name="arrow-back" size={24} color="#111827" />
         </Pressable>
+
         <Text style={styles.headerTitle}>Create Reminder</Text>
+
         <View style={{ width: 24 }} />
       </View>
 
       <Text style={styles.heading}>What do you need to remember?</Text>
+
       <Text style={styles.description}>
         Add the details and choose when to be reminded.
       </Text>
 
-      <Text style={styles.label}>Reminder title </Text>
+      <Text style={styles.label}>Reminder title</Text>
+
       <TextInput
         style={styles.input}
         placeholder="e.g. Study JavaScript"
@@ -88,6 +130,7 @@ const NewReminder = () => {
       />
 
       <Text style={styles.label}>Description (optional)</Text>
+
       <TextInput
         style={[styles.input, styles.textArea]}
         placeholder="Add some details..."
@@ -97,12 +140,14 @@ const NewReminder = () => {
         textAlignVertical="top"
       />
 
-      <Text style={styles.label}>Date </Text>
+      <Text style={styles.label}>Date</Text>
+
       <Pressable
         style={styles.pickerButton}
         onPress={() => setShowDatePicker(true)}
       >
         <Text style={styles.pickerText}>{date.toLocaleDateString()}</Text>
+
         <Ionicons name="calendar-outline" size={20} color="#6B7280" />
       </Pressable>
 
@@ -113,12 +158,16 @@ const NewReminder = () => {
           minimumDate={new Date()}
           onChange={(event, selectedDate) => {
             setShowDatePicker(false);
-            if (selectedDate) setDate(selectedDate);
+
+            if (selectedDate) {
+              setDate(selectedDate);
+            }
           }}
         />
       )}
 
-      <Text style={styles.label}>Time </Text>
+      <Text style={styles.label}>Time</Text>
+
       <Pressable
         style={styles.pickerButton}
         onPress={() => setShowTimePicker(true)}
@@ -129,6 +178,7 @@ const NewReminder = () => {
             minute: "2-digit",
           })}
         </Text>
+
         <Ionicons name="time-outline" size={20} color="#6B7280" />
       </Pressable>
 
@@ -138,7 +188,10 @@ const NewReminder = () => {
           mode="time"
           onChange={(event, selectedTime) => {
             setShowTimePicker(false);
-            if (selectedTime) setTime(selectedTime);
+
+            if (selectedTime) {
+              setTime(selectedTime);
+            }
           }}
         />
       )}
@@ -186,7 +239,7 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 15,
     fontWeight: "600",
-    color: "#374151",
+    color: "#111827",
     marginBottom: 8,
     marginTop: 18,
   },

@@ -2,29 +2,33 @@ import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { STORAGE_KEY } from "./new";
+import {
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 
-export type Reminder = {
-  id: string;
-  title: string;
-  description: string;
-  date: string;
-  time: string;
-  completed: boolean;
-  notificationId?: string | null;
-};
+import { cancelReminderNotification } from "../../../utils/notification";
+import { Reminder } from "../../../utils/reminders";
+import { STORAGE_KEY } from "./new";
 
 export default function ViewReminder() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  console.log("ID:", id);
+
   const [reminder, setReminder] = useState<Reminder | null>(null);
 
+  // Load the selected reminder
   const loadReminder = useCallback(async () => {
     try {
       const stored = await AsyncStorage.getItem(STORAGE_KEY);
-      const reminders = stored ? JSON.parse(stored) : [];
 
-      const found = reminders.find((item: Reminder) => item.id === id) ?? null;
+      const reminders: Reminder[] = stored ? JSON.parse(stored) : [];
+
+      const found = reminders.find((item) => item.id === id) ?? null;
 
       setReminder(found);
     } catch (error) {
@@ -38,9 +42,25 @@ export default function ViewReminder() {
     }, [loadReminder]),
   );
 
-  const getReminderDateTime = (reminder: Reminder) => {
-    const reminderDate = new Date(reminder.date);
-    const reminderTime = new Date(reminder.time);
+  // Update a reminder in AsyncStorage
+  const updateStoredReminder = async (updated: Reminder) => {
+    const stored = await AsyncStorage.getItem(STORAGE_KEY);
+
+    const reminders: Reminder[] = stored ? JSON.parse(stored) : [];
+
+    const updatedReminders = reminders.map((item) =>
+      item.id === id ? updated : item,
+    );
+
+    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updatedReminders));
+
+    setReminder(updated);
+  };
+
+  // Combine the saved date and time
+  const getReminderDateTime = (item: Reminder) => {
+    const reminderDate = new Date(item.date);
+    const reminderTime = new Date(item.time);
 
     reminderDate.setHours(
       reminderTime.getHours(),
@@ -52,10 +72,85 @@ export default function ViewReminder() {
     return reminderDate;
   };
 
+  // Mark reminder as completed
+  const handleComplete = async () => {
+    if (!reminder) return;
+
+    try {
+      // 1. Cancel its scheduled notification
+      await cancelReminderNotification(reminder.notificationId);
+
+      // 2. Update reminder status and clear notification ID
+      const updatedReminder: Reminder = {
+        ...reminder,
+        completed: true,
+        notificationId: null,
+      };
+
+      // 3. Save updated reminder
+      await updateStoredReminder(updatedReminder);
+
+      Alert.alert("Completed", "Reminder marked as completed.");
+    } catch (error) {
+      console.error("Could not complete reminder:", error);
+
+      Alert.alert("Error", "Could not complete this reminder.");
+    }
+  };
+
+  // Delete reminder
+  const handleDelete = () => {
+    if (!reminder) return;
+
+    Alert.alert(
+      "Delete reminder?",
+      "This reminder will be permanently deleted.",
+      [
+        {
+          text: "Cancel",
+          style: "cancel",
+        },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              // 1. Cancel its scheduled notification
+              await cancelReminderNotification(reminder.notificationId);
+
+              // 2. Read existing reminders
+              const stored = await AsyncStorage.getItem(STORAGE_KEY);
+
+              const reminders: Reminder[] = stored ? JSON.parse(stored) : [];
+
+              // 3. Remove the selected reminder
+              const updatedReminders = reminders.filter(
+                (item) => item.id !== id,
+              );
+
+              // 4. Save updated list
+              await AsyncStorage.setItem(
+                STORAGE_KEY,
+                JSON.stringify(updatedReminders),
+              );
+
+              router.back();
+            } catch (error) {
+              console.error("Could not delete reminder:", error);
+
+              Alert.alert("Error", "Could not delete this reminder.");
+            }
+          },
+        },
+      ],
+    );
+  };
+
   if (!reminder) {
     return (
       <View style={styles.center}>
         <Text style={styles.missing}>Reminder not found.</Text>
+
         <Pressable onPress={() => router.back()}>
           <Text style={styles.link}>Go back</Text>
         </Pressable>
@@ -64,6 +159,8 @@ export default function ViewReminder() {
   }
 
   const scheduledDate = getReminderDateTime(reminder);
+
+  const status = reminder.completed ? "Completed" : "Pending";
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
@@ -83,6 +180,7 @@ export default function ViewReminder() {
 
       <View style={styles.infoRow}>
         <Ionicons name="calendar-outline" size={20} color="#6B7280" />
+
         <Text style={styles.info}>
           {scheduledDate.toLocaleDateString(undefined, {
             weekday: "long",
@@ -95,6 +193,7 @@ export default function ViewReminder() {
 
       <View style={styles.infoRow}>
         <Ionicons name="time-outline" size={20} color="#6B7280" />
+
         <Text style={styles.info}>
           {scheduledDate.toLocaleTimeString([], {
             hour: "2-digit",
@@ -109,32 +208,52 @@ export default function ViewReminder() {
           size={20}
           color={reminder.completed ? "#16A34A" : "#D97706"}
         />
-        <Text style={styles.info}>
-          {reminder.completed ? "Completed" : "Pending"}
-        </Text>
+
+        <Text style={styles.info}>{status}</Text>
       </View>
+
+      {!reminder.completed && (
+        <Pressable style={styles.primaryButton} onPress={handleComplete}>
+          <Text style={styles.primaryText}>Mark as completed</Text>
+        </Pressable>
+      )}
+
+      <Pressable style={styles.deleteButton} onPress={handleDelete}>
+        <Text style={styles.deleteText}>Delete Reminder</Text>
+      </Pressable>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#FFFFFF" },
-  content: { padding: 20, paddingBottom: 40 },
+  container: {
+    flex: 1,
+    backgroundColor: "#FFFFFF",
+  },
+  content: {
+    padding: 20,
+    paddingBottom: 40,
+  },
   center: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "#FFFFFF",
   },
-  missing: { color: "#111827", fontSize: 18, marginBottom: 12 },
-  link: { color: "#E8362B" },
+  missing: {
+    color: "#111827",
+    fontSize: 18,
+    marginBottom: 12,
+  },
+  link: {
+    color: "#E8362B",
+  },
   header: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     marginBottom: 32,
   },
-  headerTitle: { fontSize: 18, fontWeight: "bold", color: "#111827" },
   title: {
     fontSize: 28,
     fontWeight: "bold",
@@ -155,5 +274,30 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: "#E5E7EB",
   },
-  info: { fontSize: 16, color: "#374151" },
+  info: {
+    fontSize: 16,
+    color: "#374151",
+  },
+  primaryButton: {
+    borderRadius: 14,
+    paddingHorizontal: 2,
+    paddingVertical: 8,
+    alignItems: "center",
+    marginTop: 28,
+  },
+  primaryText: {
+    color: "#346c2d",
+    fontSize: 16,
+    fontWeight: "bold",
+  },
+  deleteButton: {
+    padding: 16,
+    alignItems: "center",
+    marginTop: 12,
+  },
+  deleteText: {
+    color: "#DC2626",
+    fontSize: 15,
+    fontWeight: "600",
+  },
 });

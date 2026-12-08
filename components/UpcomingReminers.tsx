@@ -19,7 +19,6 @@ type Reminder = {
 const UpcomingReminders = () => {
   const [reminders, setReminders] = useState<Reminder[]>([]);
 
-  // Load reminders whenever the screen becomes focused
   useFocusEffect(
     useCallback(() => {
       const loadReminders = async () => {
@@ -57,7 +56,6 @@ const UpcomingReminders = () => {
 
   const now = new Date();
 
-  // Upcoming: Pending reminders scheduled in the future
   const upcomingReminders = reminders
     .filter((reminder) => {
       const reminderDateTime = getReminderDateTime(reminder);
@@ -73,16 +71,11 @@ const UpcomingReminders = () => {
       );
     });
 
-  // Previous: Completed or missed reminders
   const previousReminders = reminders
     .filter((reminder) => {
-      const reminderDateTime = getReminderDateTime(reminder);
-
       const isCompleted = reminder.completed;
-      const isMissed =
-        !reminder.completed && reminderDateTime.getTime() <= now.getTime();
 
-      return isCompleted || isMissed;
+      return isCompleted;
     })
     .sort((a, b) => {
       return (
