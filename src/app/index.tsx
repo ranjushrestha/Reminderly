@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import Header from "../../components/Header";
 import HomeDescrip from "../../components/HomeDescrip";
@@ -9,9 +9,14 @@ import UpcomingReminders from "../../components/UpcomingReminers";
 export default function Index() {
   return (
     <View style={styles.container}>
-      <Header />
-      <HomeDescrip />
-      <UpcomingReminders />
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContent}
+      >
+        <Header />
+        <HomeDescrip />
+        <UpcomingReminders />
+      </ScrollView>
 
       <Pressable
         style={styles.addButton}
@@ -26,6 +31,9 @@ export default function Index() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  scrollContent: {
+    paddingBottom: 100,
   },
   addButton: {
     position: "absolute",

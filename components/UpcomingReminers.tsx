@@ -55,9 +55,9 @@ const UpcomingReminders = () => {
     return reminderDate;
   };
 
-  // Filter pending reminders scheduled in the future
   const now = new Date();
 
+  // Upcoming: Pending reminders scheduled in the future
   const upcomingReminders = reminders
     .filter((reminder) => {
       const reminderDateTime = getReminderDateTime(reminder);
@@ -73,8 +73,26 @@ const UpcomingReminders = () => {
       );
     });
 
+  // Previous: Completed or missed reminders
+  const previousReminders = reminders
+    .filter((reminder) => {
+      const reminderDateTime = getReminderDateTime(reminder);
+
+      const isCompleted = reminder.completed;
+      const isMissed =
+        !reminder.completed && reminderDateTime.getTime() <= now.getTime();
+
+      return isCompleted || isMissed;
+    })
+    .sort((a, b) => {
+      return (
+        getReminderDateTime(b).getTime() - getReminderDateTime(a).getTime()
+      );
+    });
+
   return (
     <View style={styles.container}>
+      {/* Upcoming Reminders */}
       <Text style={styles.heading}>Upcoming Reminders</Text>
 
       {upcomingReminders.length === 0 ? (
@@ -84,25 +102,65 @@ const UpcomingReminders = () => {
           subtitle="You're all caught up!"
         />
       ) : (
-        upcomingReminders.map((reminder) => (
-          <ReminderCard
-            key={reminder.id}
-            id={reminder.id}
-            title={reminder.title}
-            day={getReminderDateTime(reminder).toLocaleDateString("en-GB", {
-              day: "numeric",
-              month: "short",
-              year: "numeric",
-              weekday: "short",
-            })}
-            time={getReminderDateTime(reminder).toLocaleTimeString([], {
-              hour: "2-digit",
-              minute: "2-digit",
-            })}
-            status="pending"
-          />
-        ))
+        upcomingReminders.map((reminder) => {
+          const scheduledDate = getReminderDateTime(reminder);
+
+          return (
+            <ReminderCard
+              key={reminder.id}
+              id={reminder.id}
+              title={reminder.title}
+              day={scheduledDate.toLocaleDateString("en-GB", {
+                day: "numeric",
+                month: "short",
+                year: "numeric",
+                weekday: "short",
+              })}
+              time={scheduledDate.toLocaleTimeString([], {
+                hour: "2-digit",
+                minute: "2-digit",
+              })}
+              status="pending"
+            />
+          );
+        })
       )}
+
+      {/* Previous Reminders */}
+      <View style={styles.previousSection}>
+        <Text style={styles.heading}>Previous Reminders</Text>
+
+        {previousReminders.length === 0 ? (
+          <EmptyState
+            icon="time-outline"
+            title="No previous reminders"
+            subtitle="Your reminder history will appear here."
+          />
+        ) : (
+          previousReminders.map((reminder) => {
+            const scheduledDate = getReminderDateTime(reminder);
+
+            return (
+              <ReminderCard
+                key={reminder.id}
+                id={reminder.id}
+                title={reminder.title}
+                day={scheduledDate.toLocaleDateString("en-GB", {
+                  day: "numeric",
+                  month: "short",
+                  year: "numeric",
+                  weekday: "short",
+                })}
+                time={scheduledDate.toLocaleTimeString([], {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
+                status={reminder.completed ? "completed" : "pending"}
+              />
+            );
+          })
+        )}
+      </View>
     </View>
   );
 };
@@ -112,11 +170,15 @@ export default UpcomingReminders;
 const styles = StyleSheet.create({
   container: {
     marginTop: 24,
+    flex: 1,
   },
   heading: {
     fontSize: 20,
     fontWeight: "bold",
     marginHorizontal: 16,
     marginBottom: 8,
+  },
+  previousSection: {
+    marginTop: 28,
   },
 });
