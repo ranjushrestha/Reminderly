@@ -73,9 +73,13 @@ const UpcomingReminders = () => {
 
   const previousReminders = reminders
     .filter((reminder) => {
-      const isCompleted = reminder.completed;
+      const reminderDateTime = getReminderDateTime(reminder);
 
-      return isCompleted;
+      const isCompleted = reminder.completed;
+      const isMissed =
+        !reminder.completed && reminderDateTime.getTime() <= now.getTime();
+
+      return isCompleted || isMissed;
     })
     .sort((a, b) => {
       return (
