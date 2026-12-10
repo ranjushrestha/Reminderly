@@ -1,6 +1,8 @@
 import { StyleSheet, Text, View } from "react-native";
+import { useTheme } from "../context/ThemeContext";
 
 const HomeDescrip = () => {
+  const { theme, mode } = useTheme();
   const hour = new Date().getHours();
 
   let greeting = "";
@@ -15,10 +17,12 @@ const HomeDescrip = () => {
 
   return (
     <View style={{ marginTop: 20, paddingVertical: 18, paddingHorizontal: 20 }}>
-      <Text style={{ fontSize: 28, fontWeight: "bold", color: "#312E81" }}>
+      <Text
+        style={{ fontSize: 28, fontWeight: "bold", color: theme.headingAccent }}
+      >
         {greeting}
       </Text>
-      <Text style={{ fontSize: 18, color: "#36355f" }}>
+      <Text style={{ fontSize: 18, color: theme.textMuted }}>
         Stay on top of your day, one reminder at a time.
       </Text>
     </View>

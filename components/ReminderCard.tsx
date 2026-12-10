@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useTheme } from "../context/ThemeContext";
 
 type ReminderCardProps = {
   id: string;
@@ -19,21 +20,31 @@ const ReminderCard = ({
   time,
   status,
 }: ReminderCardProps) => {
+  const { theme } = useTheme();
   return (
     <Pressable
-      style={styles.card}
+      style={[
+        styles.card,
+        { backgroundColor: theme.background, borderColor: theme.border },
+      ]}
       onPress={() => router.push(`/reminders/${id}`)}
     >
       <View style={styles.content}>
-        <Text style={styles.title}>{title}</Text>
-        <Text style={styles.title}>{description}</Text>
+        <Text style={[styles.title, { color: theme.text }]}>{title}</Text>
+        <Text style={[styles.subtitle, { color: theme.text }]}>
+          {description}
+        </Text>
 
         <View style={styles.dateTime}>
           <Ionicons name="calendar-outline" size={14} color="#6B7280" />
-          <Text style={styles.subtitle}>{day}</Text>
+          <Text style={[styles.subtitle, { color: theme.textMuted }]}>
+            {day}
+          </Text>
 
           <Ionicons name="time-outline" size={14} color="#6B7280" />
-          <Text style={styles.subtitle}>{time}</Text>
+          <Text style={[styles.subtitle, { color: theme.textMuted }]}>
+            {time}
+          </Text>
         </View>
       </View>
 
@@ -41,13 +52,18 @@ const ReminderCard = ({
         <View
           style={[
             styles.pendingDot,
-            status === "completed" && styles.pendingColorSuccess,
+            {
+              backgroundColor:
+                status === "completed" ? theme.success : theme.pending,
+            },
           ]}
         />
         <Text
           style={[
             styles.statusText,
-            status === "completed" && styles.statusComp,
+            {
+              color: status === "completed" ? theme.success : theme.pendingText,
+            },
           ]}
         >
           {status}
@@ -78,7 +94,6 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 16,
     fontWeight: "bold",
-    color: "#111827",
   },
   dateTime: {
     flexDirection: "row",
@@ -106,8 +121,5 @@ const styles = StyleSheet.create({
   },
   statusComp: {
     color: "green",
-  },
-  pendingColorSuccess: {
-    backgroundColor: "green",
   },
 });

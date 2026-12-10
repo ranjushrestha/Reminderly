@@ -3,6 +3,8 @@ import { Stack, router } from "expo-router";
 import { useEffect, useRef } from "react";
 import { StatusBar } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
+import { ThemeProvider, useTheme } from "../../context/ThemeContext";
+import { checkDatabase, initDatabase } from "../../database/db";
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -13,10 +15,12 @@ Notifications.setNotificationHandler({
   }),
 });
 
-export default function RootLayout() {
+function RootLayoutContent() {
   const handledNotificationId = useRef<string | null>(null);
 
   const lastNotificationResponse = Notifications.useLastNotificationResponse();
+
+  const { theme, mode } = useTheme();
 
   useEffect(() => {
     if (!lastNotificationResponse) return;
@@ -29,20 +33,18 @@ export default function RootLayout() {
     }
 
     const notification = lastNotificationResponse.notification;
-
     const notificationId = notification.request.identifier;
 
-    // Avoid navigating twice for the same tap
     if (handledNotificationId.current === notificationId) {
       return;
     }
 
-    // Get the reminder ID from notification data
     const reminderId = notification.request.content.data?.reminderId;
 
     if (typeof reminderId !== "string") return;
 
     handledNotificationId.current = notificationId;
+
     Notifications.clearLastNotificationResponse();
 
     router.push({
@@ -53,15 +55,37 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <SafeAreaView style={{ flex: 1, backgroundColor: "#050508" }}>
-        <StatusBar barStyle="light-content" />
+      <SafeAreaView
+        style={{
+          flex: 1,
+          backgroundColor: theme.background,
+        }}
+      >
+        <StatusBar
+          barStyle={mode === "dark" ? "light-content" : "dark-content"}
+        />
 
         <Stack
           screenOptions={{
             headerShown: false,
+            contentStyle: {
+              backgroundColor: theme.background,
+            },
           }}
         />
       </SafeAreaView>
     </SafeAreaProvider>
+  );
+}
+
+export default function RootLayout() {
+  useEffect(() => {
+    initDatabase();
+    checkDatabase();
+  }, []);
+  return (
+    <ThemeProvider>
+      <RootLayoutContent />
+    </ThemeProvider>
   );
 }

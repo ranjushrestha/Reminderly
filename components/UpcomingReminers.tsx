@@ -142,6 +142,7 @@ const UpcomingReminders = () => {
                 key={reminder.id}
                 id={reminder.id}
                 title={reminder.title}
+                description={reminder.description}
                 day={scheduledDate.toLocaleDateString("en-GB", {
                   day: "numeric",
                   month: "short",

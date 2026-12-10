@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { StyleSheet, Text, View } from "react-native";
+import { useTheme } from "../context/ThemeContext";
 
 interface EmptyStateProps {
   icon?: keyof typeof Ionicons.glyphMap;
@@ -8,13 +9,20 @@ interface EmptyStateProps {
 }
 
 const EmptyState = ({ icon, title, subtitle }: EmptyStateProps) => {
+  const { theme } = useTheme();
   return (
     <View style={styles.container}>
       {icon && <Ionicons name={icon} size={48} color="#9CA3AF" />}
 
-      <Text style={styles.title}>{title}</Text>
+      <Text style={[styles.title, { color: theme.textSecondary }]}>
+        {title}
+      </Text>
 
-      {subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
+      {subtitle && (
+        <Text style={[styles.subtitle, { color: theme.textMuted }]}>
+          {subtitle}
+        </Text>
+      )}
     </View>
   );
 };
@@ -33,7 +41,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     textAlign: "center",
     fontWeight: "bold",
-    color: "#374151",
   },
   subtitle: {
     textAlign: "center",

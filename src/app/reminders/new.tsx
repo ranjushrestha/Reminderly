@@ -1,5 +1,4 @@
 import { Ionicons } from "@expo/vector-icons";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { router } from "expo-router";
 import { useState } from "react";
@@ -13,6 +12,8 @@ import {
   View,
 } from "react-native";
 
+import { useTheme } from "../../../context/ThemeContext";
+import { addReminder } from "../../../database/db";
 import { scheduleReminderNotification } from "../../../utils/notification";
 import { Reminder } from "../../../utils/reminders";
 
@@ -23,6 +24,9 @@ const NewReminder = () => {
   const [description, setDescription] = useState("");
   const [date, setDate] = useState(new Date());
   const [time, setTime] = useState(new Date());
+  const [reminders, setReminders] = useState();
+
+  const { theme, mode } = useTheme();
 
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
@@ -56,11 +60,11 @@ const NewReminder = () => {
 
     try {
       // 1. Read existing reminders.
-      const existingData = await AsyncStorage.getItem(STORAGE_KEY);
+      // const existingData = await AsyncStorage.getItem(STORAGE_KEY);
 
-      const reminders: Reminder[] = existingData
-        ? JSON.parse(existingData)
-        : [];
+      // const reminders: Reminder[] = existingData
+      //   ? JSON.parse(existingData)
+      //   : [];
 
       // 2. Schedule the notification.
       const notificationId = await scheduleReminderNotification(newReminder);
@@ -72,12 +76,14 @@ const NewReminder = () => {
       };
 
       // 4. Save the reminder with its notification ID.
-      await AsyncStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify([...reminders, reminderToSave]),
-      );
+      // await AsyncStorage.setItem(
+      //   STORAGE_KEY,
+      //   JSON.stringify([...reminders, reminderToSave]),
+      // );
 
       console.log("Notification ID:", notificationId);
+
+      await addReminder(reminderToSave);
 
       // 5. Show the result.
       if (notificationId) {
@@ -100,62 +106,72 @@ const NewReminder = () => {
 
   return (
     <ScrollView
-      style={styles.container}
+      style={[styles.container, { backgroundColor: theme.background }]}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
     >
       <View style={styles.header}>
         <Pressable onPress={() => router.back()}>
-          <Ionicons name="arrow-back" size={24} color="#111827" />
+          <Ionicons name="arrow-back" size={24} color={theme.icon} />
         </Pressable>
 
-        <Text style={styles.headerTitle}>Create Reminder</Text>
+        <Text style={[styles.headerTitle, { color: theme.text }]}>
+          Create Reminder
+        </Text>
 
         <View style={{ width: 24 }} />
       </View>
 
-      <Text style={styles.heading}>What do you need to remember?</Text>
+      <Text style={[styles.heading, { color: theme.text }]}>
+        What do you need to remember?
+      </Text>
 
-      <Text style={styles.description}>
+      <Text style={[styles.description, { color: theme.textMuted }]}>
         Add the details and choose when to be reminded.
       </Text>
 
-      <Text style={styles.label}>Reminder title</Text>
+      <Text style={[styles.label, { color: theme.text }]}>Reminder title</Text>
 
       <TextInput
-        style={styles.input}
+        style={[styles.input, { color: theme.text, borderColor: theme.border }]}
         placeholder="e.g. Study JavaScript"
         value={title}
         onChangeText={setTitle}
       />
 
-      <Text style={styles.label}>Description (optional)</Text>
+      <Text style={[styles.label, { color: theme.text }]}>
+        Description (optional)
+      </Text>
 
       <TextInput
-        style={[styles.input, styles.textArea]}
+        style={[
+          styles.input,
+          styles.textArea,
+          { color: theme.text, borderColor: theme.border },
+        ]}
         placeholder="Add some details..."
         value={description}
         onChangeText={setDescription}
         multiline
         textAlignVertical="top"
       />
-
-      <Text style={styles.label}>Date</Text>
+      <Text style={[styles.label, { color: theme.text }]}>Date</Text>
 
       <Pressable
-        style={styles.pickerButton}
+        style={[styles.pickerButton, { borderColor: theme.border }]}
         onPress={() => setShowDatePicker(true)}
       >
-        <Text style={styles.pickerText}>{date.toLocaleDateString()}</Text>
+        <Text style={[styles.pickerText, { color: theme.textSecondary }]}>
+          {date.toLocaleDateString()}
+        </Text>
 
-        <Ionicons name="calendar-outline" size={20} color="#6B7280" />
+        <Ionicons name="calendar-outline" size={20} color={theme.icon} />
       </Pressable>
-
       {showDatePicker && (
         <DateTimePicker
           value={date}
           mode="date"
-          minimumDate={new Date()}
+          themeVariant={mode === "dark" ? "dark" : "light"}
           onChange={(event, selectedDate) => {
             setShowDatePicker(false);
 
@@ -166,26 +182,27 @@ const NewReminder = () => {
         />
       )}
 
-      <Text style={styles.label}>Time</Text>
+      <Text style={[styles.label, { color: theme.text }]}>Time</Text>
 
       <Pressable
-        style={styles.pickerButton}
+        style={[styles.pickerButton, { borderColor: theme.border }]}
         onPress={() => setShowTimePicker(true)}
       >
-        <Text style={styles.pickerText}>
+        <Text style={[styles.pickerText, { color: theme.textSecondary }]}>
           {time.toLocaleTimeString([], {
             hour: "2-digit",
             minute: "2-digit",
           })}
         </Text>
 
-        <Ionicons name="time-outline" size={20} color="#6B7280" />
+        <Ionicons name="time-outline" size={20} color={theme.icon} />
       </Pressable>
 
       {showTimePicker && (
         <DateTimePicker
           value={time}
           mode="time"
+          themeVariant={mode === "dark" ? "dark" : "light"}
           onChange={(event, selectedTime) => {
             setShowTimePicker(false);
 
@@ -196,7 +213,10 @@ const NewReminder = () => {
         />
       )}
 
-      <Pressable style={styles.saveButton} onPress={handleSave}>
+      <Pressable
+        style={[styles.saveButton, { backgroundColor: theme.primary }]}
+        onPress={handleSave}
+      >
         <Text style={styles.saveButtonText}>Save Reminder</Text>
       </Pressable>
     </ScrollView>

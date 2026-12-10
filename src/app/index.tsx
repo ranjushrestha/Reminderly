@@ -5,8 +5,10 @@ import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import Header from "../../components/Header";
 import HomeDescrip from "../../components/HomeDescrip";
 import UpcomingReminders from "../../components/UpcomingReminers";
+import { useTheme } from "../../context/ThemeContext";
 
 export default function Index() {
+  const { theme } = useTheme();
   return (
     <View style={styles.container}>
       <ScrollView
@@ -19,10 +21,10 @@ export default function Index() {
       </ScrollView>
 
       <Pressable
-        style={styles.addButton}
+        style={[styles.addButton, { backgroundColor: theme.primary }]}
         onPress={() => router.push("/reminders/new")}
       >
-        <Ionicons name="add" color="#FFFFFF" size={30} />
+        <Ionicons name="add" color={theme.icon} size={30} />
       </Pressable>
     </View>
   );

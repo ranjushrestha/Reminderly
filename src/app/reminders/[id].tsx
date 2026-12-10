@@ -1,5 +1,4 @@
 import { Ionicons } from "@expo/vector-icons";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
 import {
@@ -11,11 +10,17 @@ import {
   View,
 } from "react-native";
 
+import { useTheme } from "../../../context/ThemeContext";
+import {
+  deleteReminder,
+  getReminders,
+  updateReminder,
+} from "../../../database/db";
 import { cancelReminderNotification } from "../../../utils/notification";
 import { Reminder } from "../../../utils/reminders";
-import { STORAGE_KEY } from "./new";
 
 export default function ViewReminder() {
+  const { theme } = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   console.log("ID:", id);
 
@@ -24,9 +29,11 @@ export default function ViewReminder() {
   // Load the selected reminder
   const loadReminder = useCallback(async () => {
     try {
-      const stored = await AsyncStorage.getItem(STORAGE_KEY);
+      // const stored = await AsyncStorage.getItem(STORAGE_KEY);
 
-      const reminders: Reminder[] = stored ? JSON.parse(stored) : [];
+      // const reminders: Reminder[] = stored ? JSON.parse(stored) : [];
+
+      const reminders = await getReminders();
 
       const found = reminders.find((item) => item.id === id) ?? null;
 
@@ -43,16 +50,22 @@ export default function ViewReminder() {
   );
 
   // Update a reminder in AsyncStorage
+  // const updateStoredReminder = async (updated: Reminder) => {
+  //   const stored = await AsyncStorage.getItem(STORAGE_KEY);
+
+  //   const reminders: Reminder[] = stored ? JSON.parse(stored) : [];
+
+  //   const updatedReminders = reminders.map((item) =>
+  //     item.id === id ? updated : item,
+  //   );
+
+  //   await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updatedReminders));
+
+  //   setReminder(updated);
+  // };
+
   const updateStoredReminder = async (updated: Reminder) => {
-    const stored = await AsyncStorage.getItem(STORAGE_KEY);
-
-    const reminders: Reminder[] = stored ? JSON.parse(stored) : [];
-
-    const updatedReminders = reminders.map((item) =>
-      item.id === id ? updated : item,
-    );
-
-    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updatedReminders));
+    await updateReminder(updated);
 
     setReminder(updated);
   };
@@ -115,25 +128,13 @@ export default function ViewReminder() {
           style: "destructive",
           onPress: async () => {
             try {
-              // 1. Cancel its scheduled notification
+              // 1. Cancel scheduled notification
               await cancelReminderNotification(reminder.notificationId);
 
-              // 2. Read existing reminders
-              const stored = await AsyncStorage.getItem(STORAGE_KEY);
+              // 2. Delete reminder from SQLite
+              await deleteReminder(id);
 
-              const reminders: Reminder[] = stored ? JSON.parse(stored) : [];
-
-              // 3. Remove the selected reminder
-              const updatedReminders = reminders.filter(
-                (item) => item.id !== id,
-              );
-
-              // 4. Save updated list
-              await AsyncStorage.setItem(
-                STORAGE_KEY,
-                JSON.stringify(updatedReminders),
-              );
-
+              // 3. Navigate back
               router.back();
             } catch (error) {
               console.error("Could not delete reminder:", error);
@@ -163,25 +164,32 @@ export default function ViewReminder() {
   const status = reminder.completed ? "Completed" : "Pending";
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={[styles.container, { backgroundColor: theme.background }]}
+      contentContainerStyle={styles.content}
+    >
       <View style={styles.header}>
         <Pressable onPress={() => router.back()}>
-          <Ionicons name="arrow-back" size={24} color="#111827" />
+          <Ionicons name="arrow-back" size={24} color={theme.text} />
         </Pressable>
 
         <View style={{ width: 24 }} />
       </View>
 
-      <Text style={styles.title}>{reminder.title}</Text>
+      <Text style={[styles.title, { color: theme.text }]}>
+        {reminder.title}
+      </Text>
 
       {!!reminder.description && (
-        <Text style={styles.description}>{reminder.description}</Text>
+        <Text style={[styles.description, { color: theme.icon }]}>
+          {reminder.description}
+        </Text>
       )}
 
       <View style={styles.infoRow}>
-        <Ionicons name="calendar-outline" size={20} color="#6B7280" />
+        <Ionicons name="calendar-outline" size={20} color={theme.icon} />
 
-        <Text style={styles.info}>
+        <Text style={[styles.info, { color: theme.textSecondary }]}>
           {scheduledDate.toLocaleDateString(undefined, {
             weekday: "long",
             year: "numeric",
@@ -192,9 +200,9 @@ export default function ViewReminder() {
       </View>
 
       <View style={styles.infoRow}>
-        <Ionicons name="time-outline" size={20} color="#6B7280" />
+        <Ionicons name="time-outline" size={20} color={theme.icon} />
 
-        <Text style={styles.info}>
+        <Text style={[styles.info, { color: theme.textSecondary }]}>
           {scheduledDate.toLocaleTimeString([], {
             hour: "2-digit",
             minute: "2-digit",
@@ -208,13 +216,16 @@ export default function ViewReminder() {
           size={20}
           color={reminder.completed ? "#16A34A" : "#D97706"}
         />
-
-        <Text style={styles.info}>{status}</Text>
+        <Text style={[styles.info, { color: theme.textSecondary }]}>
+          {status}
+        </Text>
       </View>
 
       {!reminder.completed && (
         <Pressable style={styles.primaryButton} onPress={handleComplete}>
-          <Text style={styles.primaryText}>Mark as completed</Text>
+          <Text style={[styles.primaryText, { color: theme.success }]}>
+            Mark as completed
+          </Text>
         </Pressable>
       )}
 
